@@ -23,8 +23,7 @@
 //   +dii_sb_corrupt=<n>             corrupt the RTL side of the n-th retired instruction (1-based)
 //                                   that exercises the chosen field
 //   +dii_sb_corrupt_field=<field>   rd | pc | trap | mem | insn | rdtag | wtag | intr | mode
-//                                   (default rd; rdtag/wtag need the CHERIoT flavour; intr: see
-//                                   check_interrupt; mode: the privilege check)
+//                                   (default rd; rdtag/wtag require the CHERIoT flavour)
 //   +dii_sb_max_errors=<n>          print only the first n mismatches (default 100); all are counted
 //
 // Diagnosis:

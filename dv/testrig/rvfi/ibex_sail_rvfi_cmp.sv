@@ -108,8 +108,7 @@ class ibex_sail_rvfi_cmp extends uvm_object;
       "rdtag": applicable = !item.trap && item.rd_addr != 0 && !item.rd_wcap[32] &&
                             !is_counter_csr_read(item.insn);
       "wtag":  applicable = !item.trap && item.mem_is_cap && item.mem_wmask != 0;
-      // Not after a trap either: ibex_dii_scoreboard check_interrupt() ignores rvfi_intr there, so
-      // a flip would be applied and never seen.
+      // Select an ordinary retirement for the synthetic interrupt indication.
       "intr":  applicable = !item.trap && !prev_trap;
       default: applicable = 1'b1;
     endcase
