@@ -24,6 +24,9 @@ class core_ibex_testrig_test extends uvm_test;
   virtual task run_phase(uvm_phase phase);
     ibex_dii_socket_seq seq = ibex_dii_socket_seq::type_id::create("seq");
 
+    if ($test$plusargs("dii_irq_mask_external")) begin
+      seq = ibex_dii_mask_external_seq::type_id::create("irq_mask_seq");
+    end
     phase.raise_objection(this);
     seq.start(testrig_env.dii_agent.sequencer);
     `uvm_info(`gfn, $sformatf("%0d tests run, %0d aborted", seq.num_tests, seq.num_aborted),
