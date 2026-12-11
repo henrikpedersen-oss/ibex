@@ -23,14 +23,13 @@
 //   +dii_sb_corrupt=<n>             corrupt the RTL side of the n-th retired instruction (1-based)
 //                                   that exercises the chosen field
 //   +dii_sb_corrupt_field=<field>   rd | pc | trap | mem | insn | rdtag | wtag | intr | mode
-//                                   (default rd; rdtag/wtag need the CHERIoT flavour; intr: see
-//                                   check_interrupt; mode: the privilege check)
-//   +dii_sb_max_errors=<n>          print only the first n mismatches (default 100); all are counted
+//                                   (default rd; rdtag/wtag require the CHERIoT flavour)
+//   +dii_sb_max_errors=<n>          print the first n mismatches (default 100); count all
 //
 // Diagnosis:
 //   +dii_sb_history=<n>             after each of the first 10 printed mismatches, print the last n
 //                                   compared retirements and resets (RTL side: pc, insn, rs1, rd,
-//                                   trap), oldest first (default 16; 0 turns it off). A mismatch on a
+//                                   trap), oldest first (default 16; 0 disables). A mismatch on a
 //                                   read often comes from an earlier write the two sides kept
 //                                   differently, which the mismatch line alone does not show.
 class ibex_dii_scoreboard extends uvm_scoreboard;
@@ -217,16 +216,23 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
       if (entered) begin
         num_interrupts++;
         if (model.pc_wdata != rtl.pc) begin
-          errs.push_back($sformatf("interrupt vector: rtl=0x%08x model=0x%08x", rtl.pc, model.pc_wdata));
+          errs.push_back($sformatf("interrupt vector: rtl=0x%08x model=0x%08x",
+                                  rtl.pc, model.pc_wdata));
         end
         model_step(rtl, step_insn, model, errs);
         if (model.async_entry) errs.push_back("second interrupt before the handler instruction");
       end
       if (entered != rtl.intr) begin
-        errs.push_back($sformatf("interrupt entry: rtl=%0b Sail=%0b pending=0x%08x", rtl.intr, entered, irq_mip));
+        errs.push_back($sformatf("interrupt entry: rtl=%0b Sail=%0b pending=0x%08x",
+                                rtl.intr, entered, irq_mip));
       end
-      if (rtl.mode != model.mode) errs.push_back($sformatf("privilege: rtl=%0d model=%0d", rtl.mode, model.mode));
-      if (rtl.pc != model.pc_rdata) errs.push_back($sformatf("instruction PC: rtl=0x%08x model=0x%08x", rtl.pc, model.pc_rdata));
+      if (rtl.mode != model.mode) begin
+        errs.push_back($sformatf("privilege: rtl=%0d model=%0d", rtl.mode, model.mode));
+      end
+      if (rtl.pc != model.pc_rdata) begin
+        errs.push_back($sformatf("instruction PC: rtl=0x%08x model=0x%08x",
+                                rtl.pc, model.pc_rdata));
+      end
       cmp.compare(rtl, model, errs);
       num_steps++;
     end

@@ -13,6 +13,8 @@
 // leaves to the implementation), never from DUT state: see
 // riscv_sail_cosim_init().
 
+// clang-format off
+// The generated Sail headers require this include order.
 #include "riscv_sail_cosim_dpi.h"
 
 #include <csetjmp>
@@ -27,6 +29,7 @@ extern "C" {
 #include "sail_failure.h"
 #include "riscv_rvfi_model_RV32.h"
 #include "ibex_platform_csrs.h"
+// clang-format on
 
 void model_init(void);
 void model_fini(void);
@@ -64,7 +67,6 @@ void write_mem(uint64_t addr, uint64_t byte_val);
 
 static bool s_initialized = false;
 static int64_t s_step_no = 0;
-// The DUT's pending interrupts (set_mip), applied at each step.
 static std::vector<std::string> s_errors;
 
 // Applied by the next init. The defaults are the TestRIG bench's
