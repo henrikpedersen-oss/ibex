@@ -22,10 +22,14 @@ class core_ibex_testrig_test extends uvm_test;
   endfunction
 
   virtual task run_phase(uvm_phase phase);
+    uvm_cmdline_processor cmdline = uvm_cmdline_processor::get_inst();
+    string args[$];
     ibex_dii_socket_seq seq = ibex_dii_socket_seq::type_id::create("seq");
 
-    if ($test$plusargs("dii_irq_mask_external")) begin
-      seq = ibex_dii_mask_external_seq::type_id::create("irq_mask_seq");
+    if ((cmdline.get_arg_matches("+dii_irq_mask_external", args) != 0)) begin
+      ibex_dii_mask_external_seq irq_mask_seq;
+      irq_mask_seq = ibex_dii_mask_external_seq::type_id::create("irq_mask_seq");
+      seq = irq_mask_seq;
     end
     phase.raise_objection(this);
     seq.start(testrig_env.dii_agent.sequencer);

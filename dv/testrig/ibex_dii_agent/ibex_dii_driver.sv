@@ -39,7 +39,7 @@ class ibex_dii_driver extends uvm_driver #(ibex_dii_seq_item);
 
   ibex_dii_agent agent;
 
-  protected virtual core_ibex_dii_intf dii_vif;
+  protected virtual core_ibex_dii_if dii_vif;
   protected virtual clk_rst_if         clk_vif;
 
   int unsigned ack_timeout    = 32;
@@ -68,11 +68,13 @@ class ibex_dii_driver extends uvm_driver #(ibex_dii_seq_item);
   protected bit protocol_trace;
 
   virtual function void build_phase(uvm_phase phase);
+    uvm_cmdline_processor cmdline = uvm_cmdline_processor::get_inst();
+    string args[$];
     super.build_phase(phase);
     if (!uvm_config_db#(virtual clk_rst_if)::get(this, "", "clk_if", clk_vif)) begin
       `uvm_fatal(`gfn, "clk_if must be provided")
     end
-    if (!uvm_config_db#(virtual core_ibex_dii_intf)::get(this, "", "dii_if", dii_vif)) begin
+    if (!uvm_config_db#(virtual core_ibex_dii_if)::get(this, "", "dii_if", dii_vif)) begin
       `uvm_fatal(`gfn, "dii_if must be provided")
     end
     void'($value$plusargs("dii_ack_timeout=%d", ack_timeout));
@@ -80,7 +82,7 @@ class ibex_dii_driver extends uvm_driver #(ibex_dii_seq_item);
     void'($value$plusargs("dii_retire_timeout=%d", retire_timeout));
     void'($value$plusargs("dii_irq_mutate=%d", irq_mutate));
     void'($value$plusargs("dii_irq_mutate_kind=%s", irq_mutate_kind));
-    protocol_trace = $test$plusargs("dii_protocol_trace");
+    protocol_trace = (cmdline.get_arg_matches("+dii_protocol_trace", args) != 0);
     if (!(irq_mutate_kind inside {"swap", "drop"})) begin
       `uvm_fatal(`gfn, $sformatf("+dii_irq_mutate_kind=%s: use swap or drop", irq_mutate_kind))
     end
@@ -98,7 +100,9 @@ class ibex_dii_driver extends uvm_driver #(ibex_dii_seq_item);
       rsp.aborted     = 1'b0;
       `uvm_info(`gfn, $sformatf("DII %s 0x%08x", req.cmd.name(), req.insn), UVM_HIGH)
       if (protocol_trace && req.cmd inside {DII_CMD_RST, DII_CMD_INSN}) begin
-        `uvm_info(`gfn, $sformatf("DII protocol: cmd=%s insn=0x%08x injected=%0b count=%0d retired=%0d aborted=%0b",
+        `uvm_info(`gfn, $sformatf(
+            {"DII protocol: cmd=%s insn=0x%08x injected=%0b count=%0d retired=%0d ",
+             "aborted=%0b"},
                                   req.cmd.name(), req.insn, insn_injected, num_injected,
                                   dii_vif.instr_out, test_aborted), UVM_LOW)
       end
@@ -214,7 +218,8 @@ class ibex_dii_driver extends uvm_driver #(ibex_dii_seq_item);
     agent.hold_rvfi(num_injected);
     wait_retired(drain_timeout, retired);
     if (!retired) begin
-      `uvm_error(`gfn, $sformatf("Drain incomplete after %0d cycles (%0d of %0d retired): resetting anyway",
+      `uvm_error(`gfn, $sformatf(
+          "Drain incomplete after %0d cycles (%0d of %0d retired): resetting anyway",
                                  drain_timeout, dii_vif.instr_out, num_injected))
       num_drain_timeouts++;
     end
@@ -263,18 +268,20 @@ class ibex_dii_driver extends uvm_driver #(ibex_dii_seq_item);
       return;
     end
     num_irq_requests++;
-    mip_model = model_mip | (32'b1 << channel);
+    mip_model = model_mip | (32'd1 << channel);
     if (irq_mutate != 0 && num_irq_requests >= irq_mutate) begin
       model_channel = (channel == 4'd3) ? 4'd7 : (channel == 4'd7) ? 4'd11 : 4'd3;
-      mip_model = (irq_mutate_kind == "swap") ? model_mip | (32'b1 << model_channel) : model_mip;
+      mip_model = (irq_mutate_kind == "swap") ? model_mip | (32'd1 << model_channel) : model_mip;
       num_irq_mutated++;
       // One line per mutated request: the grading (testrig_results.py) needs the first one, and
       // where it falls between the scoreboard's mismatch reports.
-      `uvm_info(`gfn, $sformatf("+dii_irq_mutate: %s request %0d, channel %0d: lines 0x%08x, model told 0x%08x",
+      `uvm_info(`gfn, $sformatf(
+          {"+dii_irq_mutate: %s request %0d, channel %0d: lines 0x%08x, model told ",
+           "0x%08x"},
                                 irq_mutate_kind, num_irq_requests, channel,
-                                irq_mip | (32'b1 << channel), mip_model), UVM_NONE)
+                                irq_mip | (32'd1 << channel), mip_model), UVM_NONE)
     end
-    set_irq_lines(irq_mip | (32'b1 << channel), mip_model);
+    set_irq_lines(irq_mip | (32'd1 << channel), mip_model);
   endtask
 
   // The barrier slot takes a reply like any instruction, so it is counted and waited for; the

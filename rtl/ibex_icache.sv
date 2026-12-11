@@ -1179,6 +1179,13 @@ module ibex_icache import ibex_pkg::*; #(
     end
   end
 
+  logic upper_half_compressed;
+`ifdef DII_SIM
+  assign upper_half_compressed = dii_compressed;
+`else
+  assign upper_half_compressed = output_data[17:16] != 2'b11;
+`endif
+
   // Signal that valid data is available to the IF stage
   // Note that if the first half of an unaligned instruction reports an error, we do not need
   // to wait for the second half
@@ -1187,11 +1194,7 @@ module ibex_icache import ibex_pkg::*; #(
                         // Output data available and, output stream aligned, or skid data available,
                         (data_valid & (~output_addr_q[1] | skid_valid_q |
                                        // or this is an error or an unaligned compressed instruction
-`ifdef DII_SIM
-                                       output_err | dii_compressed));
-`else
-                                       output_err | (output_data[17:16] != 2'b11)));
-`endif
+                                       output_err | upper_half_compressed));
 
   // Update the address on branches and every time an instruction is driven
   assign output_addr_en = branch_i | (ready_i & valid_o);

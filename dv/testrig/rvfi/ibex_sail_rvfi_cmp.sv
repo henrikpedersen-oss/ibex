@@ -124,6 +124,7 @@ class ibex_sail_rvfi_cmp extends uvm_object;
       "wtag": c.mem_wcap[32] = ~c.mem_wcap[32];
       "intr": c.intr         = ~c.intr;
       "mode": c.mode         = (c.mode == 2'b11) ? 2'b00 : 2'b11;
+      default: return item;
     endcase
     corrupt_applied = 1'b1;
     info = $sformatf("corrupted %s of pc=0x%08x insn=0x%08x", corrupt_field, item.pc, item.insn);

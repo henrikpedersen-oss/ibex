@@ -14,7 +14,7 @@ class ibex_dii_sequencer extends uvm_sequencer #(ibex_dii_seq_item);
   // RVFI execution packets back over the same socket.
   chandle testrig_conn;
 
-  protected virtual core_ibex_dii_intf dii_vif;
+  protected virtual core_ibex_dii_if dii_vif;
 
   virtual function bit is_cheriot();
     `uvm_fatal(`gfn, {"No DII flavour selected: override ibex_dii_sequencer with ",
@@ -24,7 +24,7 @@ class ibex_dii_sequencer extends uvm_sequencer #(ibex_dii_seq_item);
 
   virtual function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (!uvm_config_db#(virtual core_ibex_dii_intf)::get(this, "", "dii_if", dii_vif)) begin
+    if (!uvm_config_db#(virtual core_ibex_dii_if)::get(this, "", "dii_if", dii_vif)) begin
       `uvm_fatal(`gfn, "dii_if must be provided")
     end
     // Still inside the initial reset, so the core comes out of it in the right mode.

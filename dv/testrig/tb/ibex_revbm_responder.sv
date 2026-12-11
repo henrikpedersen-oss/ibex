@@ -39,12 +39,17 @@ module ibex_revbm_responder #(
     ibex_revbm_pkg::init();
     if (BitmapAddrWidth != ibex_revbm_pkg::RevBitmapAddrWidth ||
         BitmapBaseAddr  != ibex_revbm_pkg::RevBitmapBaseAddr) begin
-      $fatal(1, "[REVBM] responder geometry (width %0d, base 0x%08x) differs from ibex_revbm_pkg (width %0d, base 0x%08x): the model would be fed a different bitmap",
+      $fatal(1,
+          {"[REVBM] responder geometry (width %0d, base 0x%08x) differs from ",
+           "ibex_revbm_pkg (width %0d, base 0x%08x): the model would be fed a different ",
+           "bitmap"},
              BitmapAddrWidth, BitmapBaseAddr,
              ibex_revbm_pkg::RevBitmapAddrWidth, ibex_revbm_pkg::RevBitmapBaseAddr);
     end
     if (!MemECC && ibex_revbm_pkg::uses_intg_errors()) begin
-      $fatal(1, "[REVBM] +revbm_err_kind=intg|both|mixed needs MemECC (SecureIbex=1): without it TRVK ignores the ECC bits and the injected error would not revoke");
+      $fatal(1,
+          {"[REVBM] +revbm_err_kind=intg|both|mixed needs MemECC (SecureIbex=1): without ",
+           "it TRVK ignores the ECC bits and the injected error would not revoke"});
     end
     heap_base_q   = ibex_revbm_pkg::get_heap_base();
     gnt_delay_max = ibex_revbm_pkg::gnt_delay_max;
@@ -74,7 +79,7 @@ module ibex_revbm_responder #(
     return (max == 0) ? 0 : $urandom_range(max, 0);
   endfunction
 
-  always_ff @(posedge clk_i or negedge rst_ni) begin
+  always @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       busy_q         <= 1'b0;
       gnt_wait_q     <= 0;

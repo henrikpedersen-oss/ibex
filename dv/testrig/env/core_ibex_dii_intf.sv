@@ -4,7 +4,7 @@
 
 // DII signals between the testbench and the core's DII_SIM hooks (ibex_fetch_fifo.sv,
 // ibex_icache.sv), the retirement count the driver waits on, and the DII interrupt lines.
-interface core_ibex_dii_intf (
+interface core_ibex_dii_if (
   input clk, input rst_n, input insn_retired
 );
   logic [31:0] dii_insn;
@@ -23,7 +23,7 @@ interface core_ibex_dii_intf (
   // RTL flip-flops sample at posedge, before the CB #1step drive, so using
   // cb.dii_insn <= would cause ibex to see the OLD instruction for one cycle after
   // set_dii_ready(1) is asserted.
-  function void set_dii_insn(bit [31:0] insn);
+  function automatic void set_dii_insn(bit [31:0] insn);
     dii_insn = insn;
   endfunction
 
@@ -42,7 +42,7 @@ interface core_ibex_dii_intf (
   // (and looping on) the DII register while the driver is waiting for QCVEngine.
   bit dii_ready = 0;
 
-  function void set_dii_ready(bit r);
+  function automatic void set_dii_ready(bit r);
     dii_ready = r;
   endfunction
 
@@ -50,7 +50,7 @@ interface core_ibex_dii_intf (
   // reset is still asserted; it must not change mid-test.
   ibex_pkg::ibex_mubi_t cheriot_enable = ibex_pkg::IbexMuBiOn;
 
-  function void set_cheriot_enable(bit en);
+  function automatic void set_cheriot_enable(bit en);
     cheriot_enable = en ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
   endfunction
 
@@ -58,7 +58,7 @@ interface core_ibex_dii_intf (
     if (!rst_n) begin
       instr_out <= '0;
     end else if (insn_retired) begin
-      instr_out <= instr_out + 32'b1;
+      instr_out <= instr_out + 32'd1;
     end
   end
-endinterface : core_ibex_dii_intf
+endinterface : core_ibex_dii_if

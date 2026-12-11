@@ -148,10 +148,11 @@ interface core_ibex_trvk_fcov_if #(
 
   bit en_trvk_cov;
   initial begin
+    string fault_site;
     void'($value$plusargs("enable_ibex_fcov=%d", en_trvk_cov));
     // A TRVK fault test (+trvk_fault_site) forces this block's internals on purpose; the illegal
     // bins below describe the fault-free block, so it collects no coverage here.
-    if ($test$plusargs("trvk_fault_site")) en_trvk_cov = 0;
+    if ($value$plusargs("trvk_fault_site=%s", fault_site)) en_trvk_cov = 0;
   end
 
   `DV_FCOV_INSTANTIATE_CG(trvk_cg, en_trvk_cov)
@@ -173,11 +174,14 @@ interface core_ibex_trvk_fcov_if #(
 
       trvk_window_range_cross: cross cp_trvk_base_window, cp_trvk_out_of_range_w {
         illegal_bins past_size_looked_up =
-            binsof(cp_trvk_base_window.past_size) && binsof(cp_trvk_out_of_range_w) intersect {1'b0};
+            binsof(cp_trvk_base_window.past_size) &&
+            binsof(cp_trvk_out_of_range_w) intersect {1'b0};
         illegal_bins beyond_looked_up =
-            binsof(cp_trvk_base_window.beyond_pow2) && binsof(cp_trvk_out_of_range_w) intersect {1'b0};
+            binsof(cp_trvk_base_window.beyond_pow2) &&
+            binsof(cp_trvk_out_of_range_w) intersect {1'b0};
         illegal_bins in_window_skipped =
-            binsof(cp_trvk_base_window.in_window) && binsof(cp_trvk_out_of_range_w) intersect {1'b1};
+            binsof(cp_trvk_base_window.in_window) &&
+            binsof(cp_trvk_out_of_range_w) intersect {1'b1};
       }
     endgroup
 

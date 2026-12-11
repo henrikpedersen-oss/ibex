@@ -17,8 +17,10 @@ module core_ibex_testrig_tb_top;
   import ibex_pkg::*;
   import ibex_cheriot_pkg::*;
 
-`ifndef IBEX_CFG_BaseIsa
-  `define IBEX_CFG_BaseIsa ibex_pkg::BaseIsaRV32IorCHERIoT
+`ifdef IBEX_CFG_BaseIsa
+  `define IBEX_CFG_BASE_ISA `IBEX_CFG_BaseIsa
+`else
+  `define IBEX_CFG_BASE_ISA ibex_pkg::BaseIsaRV32IorCHERIoT
 `endif
 `ifndef IBEX_CFG_RV32M
   `define IBEX_CFG_RV32M ibex_pkg::RV32MSingleCycle
@@ -29,17 +31,19 @@ module core_ibex_testrig_tb_top;
 `ifndef IBEX_CFG_RV32ZC
   `define IBEX_CFG_RV32ZC ibex_pkg::RV32ZcaZcbZcmp
 `endif
-`ifndef IBEX_CFG_RegFile
-  `define IBEX_CFG_RegFile ibex_pkg::RegFileFF
+`ifdef IBEX_CFG_RegFile
+  `define IBEX_CFG_REG_FILE `IBEX_CFG_RegFile
+`else
+  `define IBEX_CFG_REG_FILE ibex_pkg::RegFileFF
 `endif
-  parameter ibex_pkg::base_isa_e  BaseIsa          = `IBEX_CFG_BaseIsa;
+  parameter ibex_pkg::base_isa_e  BaseIsa          = `IBEX_CFG_BASE_ISA;
   // RV32E = 0: with cheriot_enable_i low (riscv flavour) x16-x31 are real registers, matching the
   // 32-register RISC-V Sail model; in CHERIoT mode the decoder still limits the core to x0-x15.
   parameter bit                   RV32E            = 1'b0;
   parameter ibex_pkg::rv32m_e     RV32M            = `IBEX_CFG_RV32M;
   parameter ibex_pkg::rv32b_e     RV32B            = `IBEX_CFG_RV32B;
   parameter ibex_pkg::rv32zc_e    RV32ZC           = `IBEX_CFG_RV32ZC;
-  parameter ibex_pkg::regfile_e   RegFile          = `IBEX_CFG_RegFile;
+  parameter ibex_pkg::regfile_e   RegFile          = `IBEX_CFG_REG_FILE;
   parameter bit                   BranchTargetALU  = 1'b1;
   parameter bit                   WritebackStage   = 1'b1;
   parameter bit                   ICache           = 1'b1;
@@ -69,7 +73,7 @@ module core_ibex_testrig_tb_top;
   // retires as several micro-ops and counts once, on its last micro-op or the one that traps
   // (counted per micro-op, the driver offered the next word after the first micro-op, while the
   // decoder was still expanding the current one).
-  core_ibex_dii_intf dii_if(.clk(clk), .rst_n(rst_n),
+  core_ibex_dii_if dii_if(.clk(clk), .rst_n(rst_n),
                             .insn_retired(dut.rvfi_valid &
                                           (~dut.rvfi_ext_expanded_insn_valid |
                                            dut.rvfi_ext_expanded_insn_last | dut.rvfi_trap)));
@@ -123,7 +127,8 @@ module core_ibex_testrig_tb_top;
   assign cheriot_enable_cmp =
       (dii_if.cheriot_enable inside {ibex_pkg::IbexMuBiOn, ibex_pkg::IbexMuBiOff} &&
        dii_if.cheriot_enable == cheriot_enable_shadow &&
-       cheriot_enable_shadow == cheriot_enable_shadow_q) ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
+       cheriot_enable_shadow == cheriot_enable_shadow_q) ?
+      ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
 
   assign instr_gnt = instr_req && dii_if.dii_ready;
   assign data_gnt  = data_req;
@@ -326,7 +331,7 @@ module core_ibex_testrig_tb_top;
   logic data_err_q;
   assign data_err = data_err_q;
 
-  always_ff @(posedge clk or negedge rst_n) begin
+  always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       data_mem.delete();
       tag_mem.delete();
@@ -380,7 +385,9 @@ module core_ibex_testrig_tb_top;
                                  load_rsp_count + 1 == intg_corrupt_n) ? 7'b000_0001 : 7'b0;
   always @(posedge clk) begin
     if (data_rdata_intg_flip != '0) begin
-      $display("[tb] +dii_intg_corrupt=%0d: flipped data_rdata_intg bit 0 of load response %0d (addr 0x%08h)",
+      $display(
+          {"[tb] +dii_intg_corrupt=%0d: flipped data_rdata_intg bit 0 of load response ",
+           "%0d (addr 0x%08h)"},
                intg_corrupt_n, load_rsp_count + 1, data_addr_q);
     end
   end
@@ -442,6 +449,7 @@ module core_ibex_testrig_tb_top;
   // the words it hands to the core are the injected ones.
   `define IBEX_MAIN_CORE   dut.u_ibex_top.u_ibex_core
   `define IBEX_SHADOW_CORE dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.u_shadow_core
+  `define IBEX_SHADOW_FIFO `IBEX_SHADOW_CORE.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i
   // Zcmp state of a core's compressed decoder, for its DII hook (the DII_SIM block in
   // ibex_icache.sv says why): micro-ops of the word on offer have gone to ID (cm_state_q is not
   // CmIdle, which is 0), and ID takes the first micro-op of an expanded instruction this cycle.
@@ -500,13 +508,13 @@ module core_ibex_testrig_tb_top;
       assign `IBEX_SHADOW_CORE.if_stage_i.gen_icache.icache_i.dii_expanding =
         `IBEX_DII_EXPANDING(`IBEX_SHADOW_CORE);
     end else begin : g_fetch_fifo
-      assign `IBEX_SHADOW_CORE.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.dii_insn  =
+      assign `IBEX_SHADOW_FIFO.dii_insn  =
         dii_insn_q;
-      assign `IBEX_SHADOW_CORE.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.dii_valid =
+      assign `IBEX_SHADOW_FIFO.dii_valid =
         dii_valid_q;
-      assign `IBEX_SHADOW_CORE.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.dii_uop_first =
+      assign `IBEX_SHADOW_FIFO.dii_uop_first =
         `IBEX_DII_UOP_FIRST(`IBEX_SHADOW_CORE);
-      assign `IBEX_SHADOW_CORE.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.dii_expanding =
+      assign `IBEX_SHADOW_FIFO.dii_expanding =
         `IBEX_DII_EXPANDING(`IBEX_SHADOW_CORE);
     end
   end
@@ -521,12 +529,14 @@ module core_ibex_testrig_tb_top;
       if (dut.u_ibex_top.u_ibex_core.pc_mismatch_alert)       src = {src, " core.pc_mismatch"};
       if (dut.u_ibex_top.u_ibex_core.csr_shadow_err)          src = {src, " core.csr_shadow_err"};
       if (dut.u_ibex_top.u_ibex_core.cheriot_fatal_err)       src = {src, " core.cheriot_fatal"};
-      if (dut.u_ibex_top.u_ibex_core.cheriot_enable_mubi_err) src = {src, " core.cheriot_enable_mubi"};
+      if (dut.u_ibex_top.u_ibex_core.cheriot_enable_mubi_err)
+        src = {src, " core.cheriot_enable_mubi"};
       if (`IBEX_SHADOW_CORE.rf_ecc_err_comb)                  src = {src, " shadow.rf_ecc_err"};
       if (`IBEX_SHADOW_CORE.pc_mismatch_alert)                src = {src, " shadow.pc_mismatch"};
       if (`IBEX_SHADOW_CORE.csr_shadow_err)                   src = {src, " shadow.csr_shadow_err"};
       if (`IBEX_SHADOW_CORE.cheriot_fatal_err)                src = {src, " shadow.cheriot_fatal"};
-      if (`IBEX_SHADOW_CORE.cheriot_enable_mubi_err)          src = {src, " shadow.cheriot_enable_mubi"};
+      if (`IBEX_SHADOW_CORE.cheriot_enable_mubi_err)
+        src = {src, " shadow.cheriot_enable_mubi"};
       if (dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.outputs_mismatch)
         src = {src, " lockstep.outputs_mismatch"};
       if (dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.rst_shadow_cnt_err)
@@ -584,7 +594,7 @@ module core_ibex_testrig_tb_top;
     join_none
 
     uvm_config_db#(virtual clk_rst_if)::set(null, "*", "clk_if", clk_if);
-    uvm_config_db#(virtual core_ibex_dii_intf)::set(null, "*", "dii_if", dii_if);
+    uvm_config_db#(virtual core_ibex_dii_if)::set(null, "*", "dii_if", dii_if);
     uvm_config_db#(virtual core_ibex_rvfi_if)::set(null, "*", "rvfi_if", rvfi_if);
     // For the RISC-V Sail scoreboard, which configures the model's PMP to match the core.
     uvm_config_db#(int)::set(null, "*", "pmp_num_regions", PMPEnable ? int'(PMPNumRegions) : 0);

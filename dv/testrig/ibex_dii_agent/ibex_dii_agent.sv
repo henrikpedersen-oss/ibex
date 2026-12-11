@@ -31,8 +31,10 @@ class ibex_dii_agent extends uvm_agent;
   endfunction
 
   virtual function void build_phase(uvm_phase phase);
+    uvm_cmdline_processor cmdline = uvm_cmdline_processor::get_inst();
+    string args[$];
     super.build_phase(phase);
-    protocol_trace = $test$plusargs("dii_protocol_trace");
+    protocol_trace = (cmdline.get_arg_matches("+dii_protocol_trace", args) != 0);
     sequencer    = ibex_dii_sequencer::type_id::create("sequencer", this);
     driver       = ibex_dii_driver::type_id::create("driver", this);
     rvfi_monitor = ibex_rvfi_monitor::type_id::create("rvfi_monitor", this);
@@ -84,7 +86,8 @@ class ibex_dii_agent extends uvm_agent;
     if (item.expanded_insn_valid && !item.expanded_insn_last && !item.trap) return;
     num_retired++;
     if (protocol_trace) begin
-      `uvm_info(`gfn, $sformatf("DII protocol: RVFI pc=0x%08x seen=%0d hold=%0b limit=%0d action=%s",
+      `uvm_info(`gfn, $sformatf(
+          "DII protocol: RVFI pc=0x%08x seen=%0d hold=%0b limit=%0d action=%s",
                                 item.pc, num_retired, hold, hold_limit,
                                 hold && num_retired > hold_limit ? "suppress" : "send"), UVM_LOW)
     end

@@ -200,7 +200,9 @@ package ibex_revbm_pkg;
       end
     end
     if (outside != 0) begin
-      $display("[REVBM] %s: %0d granule(s) of 0x%08x+0x%0x lie outside TRVK's window [0x%08x, 0x%09x): TRVK never looks them up, so they can never be revoked",
+      $display(
+          {"[REVBM] %s: %0d granule(s) of 0x%08x+0x%0x lie outside TRVK's window ",
+           "[0x%08x, 0x%09x): TRVK never looks them up, so they can never be revoked"},
                src, outside, base, size, heap_base, longint'(heap_base) + 64'(WindowBytes));
     end
   endfunction
@@ -257,7 +259,7 @@ package ibex_revbm_pkg;
 
   // Idempotent; every accessor calls it, so call order between consumers does not matter.
   function automatic void init();
-    string m, k;
+    string m, k, arg_value;
     if (initialised) return;
     initialised = 1'b1;
 
@@ -293,6 +295,8 @@ package ibex_revbm_pkg;
     void'($value$plusargs("revbm_gnt_delay_max=%d", gnt_delay_max));
     rsp_delay_max = 0;
     void'($value$plusargs("revbm_rsp_delay_max=%d", rsp_delay_max));
+    // The standalone bench also accepts this switch without a value.
+    // verilog_lint: waive plusarg-assignment
     cosim_unfed = $test$plusargs("revbm_cosim_unfed");
 
     heap_base = get_hex_plusarg("revbm_heap_base", draw_heap_base());
@@ -324,7 +328,7 @@ package ibex_revbm_pkg;
 
     if (mode == RevbmRange) begin
       bit [31:0] b, sz;
-      if ($test$plusargs("revbm_revoke_base")) begin
+      if ($value$plusargs("revbm_revoke_base=%s", arg_value)) begin
         b  = get_hex_plusarg("revbm_revoke_base", 32'h0);
         sz = get_hex_plusarg("revbm_revoke_size", 32'h8);
         mark_range(b, sz, 1'b0, "revbm_revoke_base");
@@ -340,7 +344,7 @@ package ibex_revbm_pkg;
         end
       end
       mark_list("revbm_err_list", 1'b1);
-    end else if (err_pct != 0 || $test$plusargs("revbm_err_list")) begin
+    end else if (err_pct != 0 || $value$plusargs("revbm_err_list=%s", arg_value)) begin
       $fatal(1, "[REVBM] error injection needs +revbm_mode=random or range");
     end
 
@@ -361,7 +365,10 @@ package ibex_revbm_pkg;
     end
 
     // One literal format string: see the note on [TRVK] in core_ibex_tb_top.sv.
-    $display("[REVBM] mode=%s seed=%0d heap_base=0x%08x window=[0x%08x,0x%09x) revoked_granules=%0d err_words=%0d (kind %s) unmodelable_skipped=%0d gnt_delay_max=%0d rsp_delay_max=%0d%s",
+    $display(
+        {"[REVBM] mode=%s seed=%0d heap_base=0x%08x window=[0x%08x,0x%09x) ",
+         "revoked_granules=%0d err_words=%0d (kind %s) unmodelable_skipped=%0d ",
+         "gnt_delay_max=%0d rsp_delay_max=%0d%s"},
              mode.name(), seed, heap_base, heap_base, longint'(heap_base) + 64'(WindowBytes),
              num_revoked, num_err_words, err_kind.name(), num_unmodelable,
              gnt_delay_max, rsp_delay_max,
